@@ -27,7 +27,7 @@ st.write(
 )
 st.info(
     "Privacy: Do not enter real personal information. "
-    "Messages are sent to Gemini and saved locally in SQLite."
+    "Messages are sent to Groq and saved locally in SQLite."
 )
 
 if "selected_adventure_id" not in st.session_state:

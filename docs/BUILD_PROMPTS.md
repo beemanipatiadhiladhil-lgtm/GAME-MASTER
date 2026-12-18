@@ -11,14 +11,14 @@ After: explain every change line by line, and tell me exactly how to test it.
 Test: `.env` and local database files are ignored; `.env.example` has only a placeholder; README setup commands match the project.
 Commit message: "Set up Game Master project"
 
-### Prompt 2 – Gemini client connectivity (Day 2, owner: CHINNATHIMMANNAGARI REKHA – AI/Prompt Engineer) — MVP
-Goal: Add a small `ai.py` function that reads the Gemini API key/model from environment configuration and makes one OpenAI-compatible chat request, with a clear error for a missing key.
+### Prompt 2 – Groq client connectivity (Day 2, owner: CHINNATHIMMANNAGARI REKHA – AI/Prompt Engineer) — MVP
+Goal: Add a small `ai.py` function that reads the Groq API key/model from environment configuration and makes one OpenAI-compatible chat request, with a clear error for a missing key.
 Files: `ai.py`, `.env.example`, `README.md`
 Rules: Follow `AGENTS.md`; no new packages unless listed; keep code simple. Never print or return the key. Keep network errors explicit.
 First: explain your plan and wait for my "yes".
 After: explain every change line by line, and tell me exactly how to test it.
 Test: with a valid local secret the check returns a model response; with the key unset it gives setup guidance and does not send a request.
-Commit message: "Add Gemini-compatible AI client"
+Commit message: "Add Groq-compatible AI client"
 
 ### Prompt 3 – Full Game Master system prompt (Day 2, owner: CHINNATHIMMANNAGARI REKHA – AI/Prompt Engineer) — MVP
 Goal: Add the complete approved system prompt from `docs/SRS.md` to `ai.py` and ensure requests use it as the system message.
@@ -41,7 +41,7 @@ Commit message: "Add Streamlit starter screen"
 ### Prompt 5 – Shared backend skeleton (Day 3, owner: B.LATHA – Backend & Database) — MVP
 Goal: Add small shared backend functions for creating an adventure and submitting a player message, initially using clear interfaces and explicit dependency boundaries.
 Files: `backend.py`
-Rules: Follow `AGENTS.md`; no new packages unless listed; keep code simple. Keep UI, API, SQL, and Gemini-specific details out of duplicated call sites; use the SRS interfaces.
+Rules: Follow `AGENTS.md`; no new packages unless listed; keep code simple. Keep UI, API, SQL, and Groq-specific details out of duplicated call sites; use the SRS interfaces.
 First: explain your plan and wait for my "yes".
 After: explain every change line by line, and tell me exactly how to test it.
 Test: import the module and run focused unit tests with mocked AI/database dependencies; invalid empty input is rejected.
@@ -134,7 +134,7 @@ Files: `ai.py`, `backend.py`, `db.py`, `app.py`, `api.py`, relevant tests
 Rules: Follow `AGENTS.md`; no new packages unless listed; keep code simple. Catch only expected errors; never expose keys/tracebacks or return success-shaped fallbacks.
 First: explain your plan and wait for my "yes".
 After: explain every change line by line, and tell me exactly how to test it.
-Test: mocked failures produce the documented safe messages/statuses; previously saved history remains readable when Gemini is unavailable.
+Test: mocked failures produce the documented safe messages/statuses; previously saved history remains readable when Groq is unavailable.
 Commit message: "Handle AI and storage failures clearly"
 
 ### Prompt 16 – UI polish and accessibility basics (Day 5, owner: Bandameeda Rudhramma – Frontend & Documentation)

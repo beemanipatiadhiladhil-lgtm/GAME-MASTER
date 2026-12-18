@@ -28,7 +28,7 @@ Out of scope: accounts, real-time multiplayer synchronization, payments, public 
 | Adventure | One saved game session, including its title, status, structured state, and messages. |
 | Agent pattern | The AI selects whether to request the one registered Python tool; application code validates and executes it. |
 | Chunk | A bounded text section from a source document, retaining its source and page/section metadata. |
-| Gemini | Google's generative AI service accessed through its OpenAI-compatible API. |
+| Groq | Groq's generative AI service accessed through its OpenAI-compatible API. |
 | MVP | Minimum viable product required for the Day 5 deployment and demonstration. |
 | RAG | Retrieval-Augmented Generation: retrieve relevant passages and include them in the AI request. |
 | REST | Resource-oriented HTTP API using JSON request and response bodies. |
@@ -41,7 +41,7 @@ Out of scope: accounts, real-time multiplayer synchronization, payments, public 
 2. Streamlit Community Cloud documentation: <https://docs.streamlit.io/deploy/streamlit-community-cloud>
 3. FastAPI documentation: <https://fastapi.tiangolo.com/>
 4. SQLite documentation: <https://www.sqlite.org/docs.html>
-5. Google Gemini API OpenAI compatibility: <https://ai.google.dev/gemini-api/docs/openai>
+5. Groq API documentation: <https://console.groq.com/docs/quickstart>
 6. OWASP, *Top 10 for Large Language Model Applications*: <https://owasp.org/www-project-top-10-for-large-language-model-applications/>
 7. Team-supplied Game Rules PDF, Character Guide, Mission and Adventure Guide, Game World Guide, and AI Game Master Instructions (to be placed in `docs/knowledge/`; content is not included in this initial workspace).
 
@@ -49,7 +49,7 @@ Out of scope: accounts, real-time multiplayer synchronization, payments, public 
 
 ### 2.1 Product perspective
 
-The product is a single Python application with two interfaces: Streamlit for people and FastAPI for JSON clients/demo testing. Both call `backend.py`; they must not implement separate gameplay or persistence rules. `ai.py` manages the Gemini-compatible client, prompt construction, retrieval context, and tool-call handling. `db.py` owns SQLite schema and parameterized persistence operations.
+The product is a single Python application with two interfaces: Streamlit for people and FastAPI for JSON clients/demo testing. Both call `backend.py`; they must not implement separate gameplay or persistence rules. `ai.py` manages the Groq-compatible client, prompt construction, retrieval context, and tool-call handling. `db.py` owns SQLite schema and parameterized persistence operations.
 
 ### 2.2 User classes
 
@@ -66,13 +66,13 @@ The product is a single Python application with two interfaces: Streamlit for pe
 - Streamlit frontend launched with `streamlit run app.py`.
 - FastAPI launched separately with `uvicorn api:app`.
 - SQLite database file in the application data directory; local development uses a project-local ignored file.
-- Google Gemini API reached through an OpenAI-compatible client; `GEMINI_API_KEY` is configured as a local `.env` value and as a Streamlit Community Cloud secret.
+- Groq API reached through an OpenAI-compatible client; `GROQ_API_KEY` is configured as a local `.env` value and as a Streamlit Community Cloud secret.
 - Git and GitHub for source control; Streamlit Community Cloud for the web frontend.
 - Source documents are the five team-approved files listed in Section 5.2. PDF text extraction must be supported. The application must report missing/unreadable files rather than pretending retrieval succeeded.
 
 ### 2.4 Constraints
 
-1. Use only Python, Streamlit (`app.py`), backend logic (`backend.py`), SQLite (`db.py`), Gemini through the OpenAI-compatible client (`ai.py`), simple in-project RAG, one normal Python tool, FastAPI (`api.py`), Git/GitHub, and Streamlit Community Cloud.
+1. Use only Python, Streamlit (`app.py`), backend logic (`backend.py`), SQLite (`db.py`), Groq through the OpenAI-compatible client (`ai.py`), simple in-project RAG, one normal Python tool, FastAPI (`api.py`), Git/GitHub, and Streamlit Community Cloud.
 2. Do not introduce a paid service, vector database, authentication system, or alternative frontend/backend framework.
 3. Keep secrets out of source control. `.env` must be ignored; `.env.example` contains placeholders only.
 4. Use parameterized SQL and validate external/API inputs.
@@ -84,11 +84,11 @@ The product is a single Python application with two interfaces: Streamlit for pe
 
 ### 2.5 Assumptions and dependencies
 
-- Team members can access a Gemini API key and configure it without committing it.
+- Team members can access a Groq API key and configure it without committing it.
 - The team provides readable, permitted versions of the five named game sources, with no confidential or personal data.
 - The team approves the game mechanics, action difficulty range, and fictional safety boundary before final testing.
-- The Gemini model configured in the environment supports the OpenAI-compatible chat-completions and tool-calling features used by the selected client. If tool calling is unavailable, the team must test/fix configuration rather than silently simulate a successful AI tool call.
-- Internet access is available for Gemini requests and deployment.
+- The Groq model configured in the environment supports the OpenAI-compatible chat-completions and tool-calling features used by the client. If tool calling is unavailable, the team must test/fix configuration rather than silently simulate a successful AI tool call.
+- Internet access is available for Groq requests and deployment.
 - AI output can vary; acceptance checks evaluate required behavior and evidence, not exact prose.
 
 ## 3. Users and User Stories
@@ -296,7 +296,7 @@ The prompt asks the model to call this tool only for consequential uncertain act
 
 ### 6.3 Security
 
-- Load `GEMINI_API_KEY` from environment/Streamlit secrets, never from committed code or browser-visible settings.
+- Load `GROQ_API_KEY` from environment/Streamlit secrets, never from committed code or browser-visible settings.
 - Ignore `.env`, local SQLite files, caches, and generated secrets in Git.
 - Use parameterized SQL for all user/model-provided values and validate path IDs, message length, difficulty, and tool arguments.
 - Do not expose raw stack traces, keys, or full secret-bearing environment configuration to users.
@@ -308,11 +308,11 @@ The prompt asks the model to call this tool only for consequential uncertain act
 - No registration, user tracking, analytics, or real personal data is required.
 - Store only adventure title/status/state and in-game messages needed for gameplay.
 - Warn users not to enter personal information. Avoid logging message contents or credentials beyond the local database needed for game history.
-- Explain in the UI/README that requests are sent to Google's Gemini service and that local SQLite persistence on Streamlit Community Cloud is not guaranteed across redeployments.
+- Explain in the UI/README that requests are sent to Groq and that local SQLite persistence on Streamlit Community Cloud is not guaranteed across redeployments.
 
 ### 6.5 Reliability and failure behavior
 
-- Missing API key: show setup guidance (set `GEMINI_API_KEY` in `.env` locally or Streamlit Secrets in deployment); never attempt an unauthenticated request.
+- Missing API key: show setup guidance (set `GROQ_API_KEY` in `.env` locally or Streamlit Secrets in deployment); never attempt an unauthenticated request.
 - Invalid API key/authentication response: show a configuration error and ask the maintainer to verify the secret; never reveal it.
 - Timeout, rate limit, or upstream error: show a retry-later message; do not save an assistant success message. The submitted user message may be stored as a pending/failed turn only if the implementation clearly marks it; simplest MVP behavior is to save user input only after a response is successfully produced.
 - Missing/unreadable PDF: identify the missing/bad source file for the maintainer, prevent unsupported document-grounded claims, and keep non-RAG UI/history accessible.
@@ -330,8 +330,8 @@ flowchart LR
     UI --> Backend[backend.py shared gameplay logic]
     API --> Backend
     Backend --> DB[db.py / SQLite]
-    Backend --> AI[ai.py / Gemini-compatible client]
-    AI --> Gemini[Google Gemini API]
+    Backend --> AI[ai.py / Groq-compatible client]
+    AI --> Groq[Groq API]
     AI --> RAG[Document retrieval]
     RAG --> Docs[Five approved PDFs in docs/knowledge]
     AI --> Tool[resolve_action Python tool]
@@ -344,7 +344,7 @@ flowchart LR
 project-game-master/
 ├── app.py                    # Streamlit pages/controls and display; calls backend.py
 ├── backend.py                # Shared adventure, message, AI, tool, and persistence orchestration
-├── ai.py                     # Gemini-compatible client, system prompt, RAG context, single tool call
+├── ai.py                     # Groq-compatible client, system prompt, RAG context, single tool call
 ├── db.py                     # SQLite connection, schema initialization, parameterized queries
 ├── api.py                    # FastAPI endpoints that call backend.py
 ├── docs/
@@ -450,7 +450,7 @@ All JSON responses use UTF-8. FastAPI handlers call shared functions in `backend
 
 ### 9.1 `GET /health`
 
-- **Purpose:** Basic process readiness check; does not make a Gemini request.
+- **Purpose:** Basic process readiness check; does not make a Groq request.
 - **Request:** No body.
 - **Success `200`:** `{"status":"ok"}`
 - **Failure:** `500` only for an unexpected health-check failure; no sensitive details.
@@ -469,7 +469,7 @@ All JSON responses use UTF-8. FastAPI handlers call shared functions in `backend
 - **Request JSON:** `{"message":"I inspect the brass compass."}`; non-empty after trimming, maximum 2,000 characters.
 - **Success `200`:** `{"adventure_id":"<uuid>","user_message":{"role":"user","content":"I inspect the brass compass."},"assistant_message":{"role":"assistant","content":"..."},"tool_result":null,"sources":[]}`
 - If the tool was used, `tool_result` contains `{"roll":12,"difficulty":10,"success":true,"result":"..."}`. If retrieval supported the answer, `sources` is an array of `{"document":"Game Rules","reference":"page 2"}` objects (zero or more).
-- **Errors:** `404` unknown adventure; `422` empty/oversized input; `503` Gemini configuration/upstream unavailable; `500` database failure.
+- **Errors:** `404` unknown adventure; `422` empty/oversized input; `503` Groq configuration/upstream unavailable; `500` database failure.
 
 ### 9.4 `GET /api/adventures/{adventure_id}/messages`
 
@@ -488,7 +488,7 @@ The MVP is a single-page Streamlit interface, not a multi-page app.
 - **Player actions:** Start an adventure; select/reopen a saved adventure; send a game action or in-scope rules question.
 - **States:** Loading indicator during AI work; friendly setup/service error on failure; empty-state instructions before an adventure is selected; history remains visible when AI is offline.
 - **Validation:** Empty or overlong inputs are rejected before calling the backend.
-- **Privacy note:** Do not enter real personal data. Gameplay messages are sent to Gemini and stored in the local SQLite database; hosted local-file persistence is not guaranteed across redeployments.
+- **Privacy note:** Do not enter real personal data. Gameplay messages are sent to Groq and stored in the local SQLite database; hosted local-file persistence is not guaranteed across redeployments.
 
 ## 11. Test Plan
 
@@ -515,7 +515,7 @@ Owners are matched to the supplied team roles. One person may help review anothe
 
 | Day | Deliverable / tasks | Owners |
 |---|---|---|
-| Day 2 | Confirm project scope; create repository and Python setup; add `.gitignore`, `.env.example`, approved dependencies and README; verify the Gemini client returns one response; agree on full system prompt; create the initial Streamlit screen; push working code to GitHub. | BEEMANIPATI ADHIL (Team Lead, Testing) coordinates repository/checklist and reviews; CHINNATHIMMANNAGARI REKHA (AI/Prompt Engineer) owns Gemini and prompt; Bandameeda Rudhramma (Frontend & Documentation) owns initial UI/README; B.LATHA (Backend & Database) reviews backend boundaries. |
+| Day 2 | Confirm project scope; create repository and Python setup; add `.gitignore`, `.env.example`, approved dependencies and README; verify the Grok client returns one response; agree on full system prompt; create the initial Streamlit screen; push working code to GitHub. | BEEMANIPATI ADHIL (Team Lead, Testing) coordinates repository/checklist and reviews; CHINNATHIMMANNAGARI REKHA (AI/Prompt Engineer) owns Grok and prompt; Bandameeda Rudhrumma (Frontend & Documentation) owns initial UI/README; B.LATHA (Backend & Database) reviews backend boundaries. |
 | Day 3 | Implement shared backend operations; create SQLite schema and parameterized access; test adventure/message persistence; obtain and inspect the five approved documents; implement PDF extraction, chunking, keyword retrieval, citations; run the five AI evaluation questions and record results. | B.LATHA owns backend/database; CHINNATHIMMANNAGARI REKHA owns RAG and AI evaluation; BEEMANIPATI ADHIL owns test execution and issue tracking; Bandameeda Rudhramma documents source setup and UI states. |
 | Day 4 | Complete Streamlit browser flow; reopen history; integrate RAG with the UI; fix functional bugs; verify local setup from a clean clone; prepare deployment secrets/configuration and a rollback checklist. | Bandameeda Rudhramma owns UI and docs; B.LATHA owns persistence integration; CHINNATHIMMANNAGARI REKHA owns AI/RAG integration; BEEMANIPATI ADHIL coordinates regression tests. |
 | Day 5 | Implement and test `resolve_action` and AI selection; finish FastAPI endpoints and local tests; add explicit configuration/upstream/database errors; polish only after MVP passes; deploy Streamlit Community Cloud; freeze features and run smoke tests on the deployed URL. | B.LATHA owns tool/backend/API implementation; CHINNATHIMMANNAGARI REKHA owns tool prompt/AI checks; BEEMANIPATI ADHIL owns acceptance/security smoke tests and deployment checklist; Bandameeda Rudhrumma owns final UI, README, and sanitized screenshots. |
@@ -525,7 +525,7 @@ Owners are matched to the supplied team roles. One person may help review anothe
 
 | Risk | Mitigation |
 |---|---|
-| Gemini key is missing, invalid, rate-limited, or unavailable | Test the key on Day 2; use environment/Streamlit secrets; show clear setup/retry guidance; never hardcode or expose the key. |
+| Groq key is missing, invalid, rate-limited, or unavailable | Test the key on Day 2; use environment/Streamlit secrets; show clear setup/retry guidance; never hardcode or expose the key. |
 | Source PDFs are unavailable, scanned, unreadable, or not redistributable | Obtain approved text-readable PDFs early; verify extraction on Day 3; report missing files; do not invent substitute game rules; avoid committing restricted documents. |
 | AI produces unsupported rules or breaks character continuity | Retrieve and cite chunks; include saved state/recent history; enforce no-evidence behavior; test citations and continuity; keep rules visible. |
 | AI ignores tool constraints or returns malformed tool arguments | Register one tool only; validate name and arguments in code; test boundaries; preserve tool output as the authoritative result. |
@@ -545,7 +545,7 @@ Owners are matched to the supplied team roles. One person may help review anothe
 | Chunk reference | Identifier for a retrieved source segment, such as a PDF page and chunk number. |
 | Citation | Source name plus page/section/chunk identifying the evidence used for a rules answer. |
 | Difficulty | Integer threshold from 1 through 20 used by the `resolve_action` d20 rule. |
-| Gemini-compatible client | OpenAI client configured with Google's OpenAI-compatible API endpoint and Gemini credentials. |
+| Groq-compatible client | OpenAI client configured with Groq's OpenAI-compatible API endpoint and Groq credentials. |
 | Keyword retrieval | Ranking text chunks by overlap with normalized words in the player's question. |
 | MVP | The minimum feature set that must be working and deployed on Day 5. |
 | Parameterized SQL | SQL that passes values separately from the query text, preventing values from being interpreted as SQL code. |

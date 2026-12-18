@@ -17,7 +17,7 @@ An AI-powered tabletop adventure host that creates fictional missions and respon
 ## Requirements
 
 - Python 3.11 or newer
-- A Google Gemini API key for AI features
+- A Groq API key for AI features
 - The five approved, text-readable game PDFs listed below
 
 ## Local setup (Windows PowerShell)
@@ -35,17 +35,24 @@ An AI-powered tabletop adventure host that creates fictional missions and respon
    python -m pip install -r requirements.txt
    ```
 
-3. Copy `.env.example` to `.env` and replace `GEMINI_API_KEY` with your own private Gemini key. `GEMINI_MODEL` defaults to `gemini-flash-latest`. Keep `.env` private; it is ignored by Git.
+3. Create a private `.env` file and configure Groq:
+
+   ```dotenv
+   GROQ_API_KEY=replace_with_your_groq_api_key
+   GROQ_MODEL=openai/gpt-oss-120b
+   ```
+
+   Keep `.env` private; it is ignored by Git. Never paste a real key into source code or documentation.
 
 4. Add the approved PDFs to `docs/knowledge/`. See [Approved game PDFs](#approved-game-pdfs).
 
-5. Check the Gemini connection:
+5. Check the configured AI provider:
 
    ```powershell
-   python -c "from ai import ask_gemini; print(ask_gemini('Reply with OK'))"
+   python -c "from ai import ask_groq; print(ask_groq('Reply with OK'))"
    ```
 
-   If `GEMINI_API_KEY` is missing or still has the example placeholder, the check reports a configuration message instead of making a request.
+   If `GROQ_API_KEY` is missing or still has the example placeholder, the check reports a configuration message instead of making a request.
 
 ## Approved game PDFs
 
@@ -85,7 +92,7 @@ Run the complete unit test suite:
 python -m unittest discover -s tests -v
 ```
 
-The tests use mocks for Gemini, SQLite behavior, and API integration where repeatable unit checks are required.
+The tests use mocks for Groq, SQLite behavior, and API integration where repeatable unit checks are required.
 
 ## API examples
 
@@ -119,9 +126,9 @@ The API uses `201` for adventure creation and `200` for message/history response
 
 ## Configuration and deployment
 
-Set `GEMINI_API_KEY` in your local `.env` file. For Streamlit Community Cloud, add it through the app's Secrets settings instead of committing it to the repository. Never share the key in screenshots, logs, or source files.
+Set `GROQ_API_KEY` in `.env`. For Streamlit Community Cloud, add the key through the app's Secrets settings instead of committing it to the repository. Never share the key in screenshots, logs, or source files.
 
-The app sends gameplay prompts to Google's Gemini service. SQLite history on Streamlit Community Cloud may not persist across redeployments. FastAPI runs as a separate service from the Streamlit app.
+The app sends gameplay prompts to Groq. SQLite history on Streamlit Community Cloud may not persist across redeployments. FastAPI runs as a separate service from the Streamlit app.
 
 ## Streamlit Community Cloud deployment
 
@@ -131,7 +138,7 @@ Before deployment:
 
 1. Initialize Git in the project root if needed.
 2. Confirm `.env`, `.venv`, `__pycache__`, local SQLite files, and cache folders are ignored.
-3. Confirm no real Gemini key is present in source files or Git history.
+3. Confirm no real Groq key is present in source files or Git history.
 4. Commit the approved source PDFs only when the team has permission to redistribute them. Otherwise, keep them outside Git and provide them through an approved team method.
 5. Push `app.py`, `backend.py`, `ai.py`, `db.py`, `requirements.txt`, `README.md`, and the required project files to GitHub.
 
@@ -144,8 +151,8 @@ Deploy in Streamlit Community Cloud:
 5. Open **Advanced settings** or **Secrets** and add:
 
    ```toml
-   GEMINI_API_KEY = "replace_with_your_gemini_api_key"
-   GEMINI_MODEL = "gemini-flash-latest"
+   GROQ_API_KEY = "replace_with_your_groq_api_key"
+   GROQ_MODEL = "openai/gpt-oss-120b"
    ```
 
    Never paste a real key into README text, source code, screenshots, or commits.
@@ -164,8 +171,8 @@ After deployment, verify these cases:
 - A configured key and approved PDFs allow a test adventure to start and receive a message.
 - Missing or invalid secrets produce a setup/configuration message, not a key or traceback.
 - Missing or unreadable PDFs produce a source-document error.
-- Saved history remains visible when a new Gemini request fails.
-- No key appears in the page, browser screenshots, application logs, source files, or Git history.
+- Saved history remains visible when a new Groq request fails.
+- No Groq key appears in the page, browser screenshots, application logs, source files, or Git history.
 
 Deployment URL placeholder:
 
@@ -182,12 +189,12 @@ Sanitized screenshots can be placed in `docs/screenshots/` with names such as:
 - `streamlit-adventure-chat.png`
 - `streamlit-error-state.png`
 
-Before adding an image, remove secrets and restricted PDF text. Do not include Gemini keys, `.env` contents, personal information, or private document passages.
+Before adding an image, remove secrets and restricted PDF text. Do not include the Groq key, `.env` contents, personal information, or private document passages.
 
 ## Troubleshooting
 
-- **`GEMINI_API_KEY is missing`**: copy `.env.example` to `.env` and replace the placeholder locally.
-- **`Gemini rejected the credentials`**: verify the key in `.env` or Streamlit Secrets.
+- **`GROQ_API_KEY` is missing**: add your Groq API key to `.env` or Streamlit Secrets.
+- **Groq rejected the credentials**: verify your Groq API key.
 - **Missing approved game PDFs**: place all five exact filenames in `docs/knowledge/`.
 - **Encrypted or scanned PDF**: provide an unlocked PDF with extractable text.
 - **Could not load saved adventures**: check that SQLite can write in the project directory.

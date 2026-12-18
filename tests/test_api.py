@@ -94,12 +94,12 @@ class ApiTests(unittest.TestCase):
         with patch.object(
             backend,
             "create_adventure",
-            side_effect=ai.AIConfigurationError("GEMINI_API_KEY is missing."),
+            side_effect=ai.AIConfigurationError("GROQ_API_KEY is missing."),
         ):
             response = self.client.post("/api/adventures", json={"title": "Vault"})
 
         self.assertEqual(response.status_code, 503)
-        self.assertIn("GEMINI_API_KEY", response.json()["detail"])
+        self.assertIn("GROQ_API_KEY", response.json()["detail"])
 
     def test_missing_document_error_returns_503(self) -> None:
         with patch.object(

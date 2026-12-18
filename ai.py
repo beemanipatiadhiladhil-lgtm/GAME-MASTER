@@ -16,8 +16,8 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 
-GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest"
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 KNOWLEDGE_DIRECTORY = Path(__file__).parent / "docs" / "knowledge"
 CHUNK_SIZE_WORDS = 500
 CHUNK_OVERLAP_WORDS = 50
@@ -74,15 +74,15 @@ OUTPUT
 
 
 class AIConfigurationError(RuntimeError):
-    """Raised when the Gemini configuration is missing or rejected."""
+    """Raised when the selected AI provider configuration is missing or rejected."""
 
 
 class AIServiceError(RuntimeError):
-    """Raised when the Gemini service cannot complete a request."""
+    """Raised when the selected AI provider cannot complete a request."""
 
 
 class AIRateLimitError(AIServiceError):
-    """Raised when Gemini rejects a request because of its usage limits."""
+    """Raised when the selected AI provider rejects a request due to usage limits."""
 
 
 class KnowledgeDocumentError(RuntimeError):
@@ -91,7 +91,10 @@ class KnowledgeDocumentError(RuntimeError):
 
 def _is_invalid_auth_error(error: APIStatusError) -> bool:
     error_text = f"{error} {getattr(error, 'body', '')}".casefold()
-    return "invalid auth" in error_text or "invalid api key" in error_text
+    return any(
+        phrase in error_text
+        for phrase in ("invalid auth", "invalid api key", "incorrect api key")
+    )
 
 
 def chunk_pages(
@@ -270,31 +273,85 @@ RESOLVE_ACTION_TOOL = {
 }
 
 
-def ask_gemini(
+def _create_completion(
+    client,
+    request_arguments: dict,
+    provider: str,
+    key_setting: str,
+    model_setting: str,
+):
+    try:
+        return client.chat.completions.create(**request_arguments)
+    except AuthenticationError as error:
+        raise AIConfigurationError(
+            f"{provider} rejected the credentials. Check {key_setting}."
+        ) from error
+    except RateLimitError as error:
+        raise AIRateLimitError(
+            f"{provider} rate limit reached. Wait a little, then try again. "
+            f"If this continues, check the {provider} API quota and billing."
+        ) from error
+    except APITimeoutError as error:
+        raise AIServiceError(
+            f"The {provider} request timed out. Try again."
+        ) from error
+    except APIConnectionError as error:
+        raise AIServiceError(
+            f"Could not connect to {provider}. Check your internet connection and try again."
+        ) from error
+    except APIStatusError as error:
+        if error.status_code == 400 and _is_invalid_auth_error(error):
+            raise AIConfigurationError(
+                f"{provider} rejected the credentials. Check {key_setting}."
+            ) from error
+        if error.status_code == 400:
+            raise AIServiceError(
+                f"{provider} rejected the request (HTTP 400). "
+                f"Check {model_setting} and the API account permissions."
+            ) from error
+        if error.status_code == 404:
+            raise AIServiceError(
+                f"{provider} model or API route was not found. "
+                f"Set {model_setting} to a model available to your account."
+            ) from error
+        if error.status_code in (502, 503, 504):
+            raise AIServiceError(
+                f"{provider} is temporarily unavailable. Wait and try again."
+            ) from error
+        raise AIServiceError(
+            f"{provider} returned an error (HTTP {error.status_code})."
+        ) from error
+
+
+def ask_groq(
     message: str,
     retrieved_chunks: list[dict] | None = None,
     action_resolver=None,
     on_tool_result=None,
 ) -> str:
-    """Send one message to Gemini and optionally execute resolve_action once."""
+    """Send one message to Groq and optionally resolve an action."""
     if not message.strip():
         raise ValueError("Message cannot be empty.")
     user_message = _format_user_message(message, retrieved_chunks)
 
     load_dotenv()
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    provider = "Groq"
+    key_setting = "GROQ_API_KEY"
+    api_key = os.getenv(key_setting, "").strip()
     if not api_key or api_key.startswith("replace_with_"):
         raise AIConfigurationError(
-            "GEMINI_API_KEY is missing. Add your key to .env or Streamlit Secrets."
+            f"{key_setting} is missing. Add your key to .env or Streamlit Secrets."
         )
 
-    model = os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip()
+    model_setting = "GROQ_MODEL"
+    model = os.getenv(model_setting, DEFAULT_GROQ_MODEL).strip()
+
     if not model:
-        raise AIConfigurationError("GEMINI_MODEL cannot be empty.")
+        raise AIConfigurationError(f"{model_setting} cannot be empty.")
 
     client = OpenAI(
         api_key=api_key,
-        base_url=GEMINI_BASE_URL,
+        base_url=GROQ_BASE_URL,
         timeout=30.0,
     )
 
@@ -310,71 +367,45 @@ def ask_gemini(
         request_arguments["tools"] = [RESOLVE_ACTION_TOOL]
         request_arguments["tool_choice"] = "auto"
 
-    try:
-        response = client.chat.completions.create(**request_arguments)
-    except AuthenticationError as error:
-        raise AIConfigurationError(
-            "Gemini rejected the credentials. Check GEMINI_API_KEY."
-        ) from error
-    except RateLimitError as error:
-        raise AIRateLimitError(
-            "Gemini rate limit reached. Wait a little, then try again. "
-            "If this continues, check the Gemini API quota and billing."
-        ) from error
-    except APITimeoutError as error:
-        raise AIServiceError(
-            "The Gemini request timed out. Try again."
-        ) from error
-    except APIConnectionError as error:
-        raise AIServiceError(
-            "Could not connect to Gemini. Check your internet connection and try again."
-        ) from error
-    except APIStatusError as error:
-        if error.status_code == 400 and _is_invalid_auth_error(error):
-            raise AIConfigurationError(
-                "Gemini rejected the credentials. Check GEMINI_API_KEY."
-            ) from error
-        if error.status_code == 400:
-            raise AIServiceError(
-                "Gemini rejected the request (HTTP 400). "
-                "Check GEMINI_MODEL and the Gemini API account permissions."
-            ) from error
-        if error.status_code == 404:
-            raise AIServiceError(
-                "Gemini model or API route was not found. "
-                "Set GEMINI_MODEL to a model available to your account."
-            ) from error
-        if error.status_code in (502, 503, 504):
-            raise AIServiceError(
-                "Gemini is temporarily unavailable. Wait and try again."
-            ) from error
-        raise AIServiceError(
-            f"Gemini returned an error (HTTP {error.status_code})."
-        ) from error
+    response = _create_completion(
+        client,
+        request_arguments,
+        provider,
+        key_setting,
+        model_setting,
+    )
 
     first_message = response.choices[0].message
     tool_calls = getattr(first_message, "tool_calls", None)
 
     if isinstance(tool_calls, (list, tuple)) and tool_calls:
         if action_resolver is None:
-            raise AIServiceError("Gemini requested a tool, but no tool is available.")
+            raise AIServiceError(
+                f"{provider} requested a tool, but no tool is available."
+            )
         if len(tool_calls) != 1:
-            raise AIServiceError("Gemini requested too many tool calls.")
+            raise AIServiceError(f"{provider} requested too many tool calls.")
 
         tool_call = tool_calls[0]
         function = getattr(tool_call, "function", None)
         tool_name = getattr(function, "name", "")
         if tool_name != "resolve_action":
-            raise AIServiceError("Gemini requested an unknown tool. No tool was executed.")
+            raise AIServiceError(
+                f"{provider} requested an unknown tool. No tool was executed."
+            )
 
         argument_text = getattr(function, "arguments", "")
         try:
             arguments = json.loads(argument_text)
         except json.JSONDecodeError as error:
-            raise AIServiceError("Gemini sent invalid resolve_action arguments.") from error
+            raise AIServiceError(
+                f"{provider} sent invalid resolve_action arguments."
+            ) from error
 
         if not isinstance(arguments, dict):
-            raise AIServiceError("Gemini sent invalid resolve_action arguments.")
+            raise AIServiceError(
+                f"{provider} sent invalid resolve_action arguments."
+            )
 
         try:
             tool_result = action_resolver(
@@ -383,7 +414,7 @@ def ask_gemini(
             )
         except (KeyError, ValueError) as error:
             raise AIServiceError(
-                "Gemini sent invalid resolve_action arguments."
+                f"{provider} sent invalid resolve_action arguments."
             ) from error
 
         if on_tool_result is not None:
@@ -412,53 +443,19 @@ def ask_gemini(
                 "content": json.dumps(tool_result),
             }
         )
-        try:
-            response = client.chat.completions.create(
-                model=model,
-                messages=messages,
-            )
-        except AuthenticationError as error:
-            raise AIConfigurationError(
-                "Gemini rejected the credentials. Check GEMINI_API_KEY."
-            ) from error
-        except RateLimitError as error:
-            raise AIRateLimitError(
-                "Gemini rate limit reached. Wait a little, then try again. "
-                "If this continues, check the Gemini API quota and billing."
-            ) from error
-        except APITimeoutError as error:
-            raise AIServiceError(
-                "The Gemini request timed out. Try again."
-            ) from error
-        except APIConnectionError as error:
-            raise AIServiceError(
-                "Could not connect to Gemini. Check your internet connection and try again."
-            ) from error
-        except APIStatusError as error:
-            if error.status_code == 400 and _is_invalid_auth_error(error):
-                raise AIConfigurationError(
-                    "Gemini rejected the credentials. Check GEMINI_API_KEY."
-                ) from error
-            if error.status_code == 400:
-                raise AIServiceError(
-                    "Gemini rejected the request (HTTP 400). "
-                    "Check GEMINI_MODEL and the Gemini API account permissions."
-                ) from error
-            if error.status_code == 404:
-                raise AIServiceError(
-                    "Gemini model or API route was not found. "
-                    "Set GEMINI_MODEL to a model available to your account."
-                ) from error
-            if error.status_code in (502, 503, 504):
-                raise AIServiceError(
-                    "Gemini is temporarily unavailable. Wait and try again."
-                ) from error
-            raise AIServiceError(
-                f"Gemini returned an error (HTTP {error.status_code})."
-            ) from error
+        response = _create_completion(
+            client,
+            {
+                "model": model,
+                "messages": messages,
+            },
+            provider,
+            key_setting,
+            model_setting,
+        )
 
     answer = response.choices[0].message.content
     if not answer or not answer.strip():
-        raise AIServiceError("Gemini returned an empty response.")
+        raise AIServiceError(f"{provider} returned an empty response.")
 
     return answer.strip()

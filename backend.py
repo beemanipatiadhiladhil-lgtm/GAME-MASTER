@@ -88,7 +88,7 @@ def create_adventure(title: str | None = None) -> dict:
     )
     documents = ai.load_game_documents()
     retrieved_chunks = ai.search_chunks(opening_prompt, documents)
-    opening_message = ai.ask_gemini(
+    opening_message = ai.ask_groq(
         opening_prompt,
         retrieved_chunks=retrieved_chunks,
     )
@@ -137,7 +137,7 @@ def submit_message(adventure_id: str, message: str) -> dict:
     documents = ai.load_game_documents()
     retrieved_chunks = ai.search_chunks(clean_message, documents)
     tool_result_holder = {"value": None}
-    assistant_reply = ai.ask_gemini(
+    assistant_reply = ai.ask_groq(
         prompt,
         retrieved_chunks=retrieved_chunks,
         action_resolver=resolve_action,

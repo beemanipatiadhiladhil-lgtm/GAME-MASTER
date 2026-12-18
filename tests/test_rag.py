@@ -75,9 +75,9 @@ class RagEvaluationTests(unittest.TestCase):
 
         with patch.dict(
             os.environ,
-            {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "test-model"},
+            {"GROQ_API_KEY": "test-key", "GROQ_MODEL": "test-model"},
         ), patch.object(ai, "OpenAI", return_value=client):
-            ai.ask_gemini(question, retrieved_chunks=matches)
+            ai.ask_groq(question, retrieved_chunks=matches)
 
         self.assertEqual(matches, [])
         messages = client.chat.completions.create.call_args.kwargs["messages"]
@@ -94,9 +94,9 @@ class RagEvaluationTests(unittest.TestCase):
 
         with patch.dict(
             os.environ,
-            {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "test-model"},
+            {"GROQ_API_KEY": "test-key", "GROQ_MODEL": "test-model"},
         ), patch.object(ai, "OpenAI", return_value=client):
-            ai.ask_gemini(question, retrieved_chunks=[])
+            ai.ask_groq(question, retrieved_chunks=[])
 
         messages = client.chat.completions.create.call_args.kwargs["messages"]
         self.assertEqual(messages[0]["role"], "system")
@@ -116,15 +116,116 @@ class RagEvaluationTests(unittest.TestCase):
 
         with patch.dict(
             os.environ,
-            {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "test-model"},
+            {"GROQ_API_KEY": "test-key", "GROQ_MODEL": "test-model"},
         ), patch.object(ai, "OpenAI", return_value=client):
-            ai.ask_gemini(question, retrieved_chunks=matches)
+            ai.ask_groq(question, retrieved_chunks=matches)
 
         messages = client.chat.completions.create.call_args.kwargs["messages"]
         self.assertEqual(len(matches), 1)
         self.assertIn('"document": "Mission and Adventure Guide"', messages[1]["content"])
         self.assertIn('"pages": [7]', messages[1]["content"])
         self.assertNotIn("character role trait scout", messages[1]["content"])
+
+    def test_groq_provider_uses_groq_credentials_endpoint_and_model(self) -> None:
+        client = make_client()
+
+        with patch.dict(
+            os.environ,
+            {"GROQ_API_KEY": "test-groq-key", "GROQ_MODEL": "test-groq-model"},
+            clear=True,
+        ), patch.object(ai, "load_dotenv"), patch.object(
+            ai, "OpenAI", return_value=client
+        ) as openai_client:
+            answer = ai.ask_groq("Start an adventure.", retrieved_chunks=[])
+
+        self.assertEqual(answer, "Mocked answer")
+        openai_client.assert_called_once_with(
+            api_key="test-groq-key",
+            base_url="https://api.groq.com/openai/v1",
+            timeout=30.0,
+        )
+        self.assertEqual(
+            client.chat.completions.create.call_args.kwargs["model"],
+            "test-groq-model",
+        )
+
+    def test_groq_provider_completes_action_tool_round_trip(self) -> None:
+        tool_call = SimpleNamespace(
+            id="groq-call-1",
+            function=SimpleNamespace(
+                name="resolve_action",
+                arguments='{"action":"Cross the bridge","difficulty":12}',
+            ),
+        )
+        client = Mock()
+        client.chat.completions.create.side_effect = [
+            Mock(
+                choices=[
+                    Mock(
+                        message=SimpleNamespace(
+                            content=None,
+                            tool_calls=[tool_call],
+                        )
+                    )
+                ]
+            ),
+            Mock(
+                choices=[
+                    Mock(
+                        message=SimpleNamespace(
+                            content="The crossing succeeds.",
+                            tool_calls=None,
+                        )
+                    )
+                ]
+            ),
+        ]
+        resolver = Mock(
+            return_value={
+                "roll": 15,
+                "difficulty": 12,
+                "success": True,
+                "result": "Success",
+            }
+        )
+
+        with patch.dict(
+            os.environ,
+            {"GROQ_API_KEY": "test-groq-key"},
+            clear=True,
+        ), patch.object(ai, "load_dotenv"), patch.object(
+            ai, "OpenAI", return_value=client
+        ):
+            answer = ai.ask_groq(
+                "I cross the bridge.",
+                retrieved_chunks=[],
+                action_resolver=resolver,
+            )
+
+        self.assertEqual(answer, "The crossing succeeds.")
+        resolver.assert_called_once_with("Cross the bridge", 12)
+        self.assertEqual(client.chat.completions.create.call_count, 2)
+        self.assertEqual(
+            client.chat.completions.create.call_args_list[0].kwargs["model"],
+            ai.DEFAULT_GROQ_MODEL,
+        )
+
+    def test_missing_groq_key_fails_without_sending_request(self) -> None:
+        with patch.dict(
+            os.environ,
+            {},
+            clear=True,
+        ), patch.object(ai, "load_dotenv"), patch.object(ai, "OpenAI") as openai_client:
+            with self.assertRaisesRegex(ai.AIConfigurationError, "GROQ_API_KEY"):
+                ai.ask_groq("Start an adventure.", retrieved_chunks=[])
+
+        openai_client.assert_not_called()
+
+    def test_incorrect_api_key_status_error_is_detected_as_auth_error(self) -> None:
+        error = SimpleNamespace(
+            body={"error": {"message": "Incorrect API key provided."}}
+        )
+        self.assertTrue(ai._is_invalid_auth_error(error))
 
     def test_tool_call_executes_once_and_is_sent_for_final_narration(self) -> None:
         tool_call = SimpleNamespace(
@@ -159,9 +260,9 @@ class RagEvaluationTests(unittest.TestCase):
 
         with patch.dict(
             os.environ,
-            {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "test-model"},
+            {"GROQ_API_KEY": "test-key", "GROQ_MODEL": "test-model"},
         ), patch.object(ai, "OpenAI", return_value=client):
-            answer = ai.ask_gemini(
+            answer = ai.ask_groq(
                 "I cross the bridge.",
                 retrieved_chunks=[],
                 action_resolver=resolver,
@@ -201,10 +302,10 @@ class RagEvaluationTests(unittest.TestCase):
 
         with patch.dict(
             os.environ,
-            {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "test-model"},
+            {"GROQ_API_KEY": "test-key", "GROQ_MODEL": "test-model"},
         ), patch.object(ai, "OpenAI", return_value=client):
             with self.assertRaisesRegex(ai.AIServiceError, "unknown tool"):
-                ai.ask_gemini(
+                ai.ask_groq(
                     "Delete the adventure.",
                     action_resolver=resolver,
                 )
@@ -236,10 +337,10 @@ class RagEvaluationTests(unittest.TestCase):
 
         with patch.dict(
             os.environ,
-            {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "test-model"},
+            {"GROQ_API_KEY": "test-key", "GROQ_MODEL": "test-model"},
         ), patch.object(ai, "OpenAI", return_value=client):
             with self.assertRaisesRegex(ai.AIServiceError, "invalid resolve_action"):
-                ai.ask_gemini(
+                ai.ask_groq(
                     "Cross the bridge.",
                     action_resolver=resolver,
                 )

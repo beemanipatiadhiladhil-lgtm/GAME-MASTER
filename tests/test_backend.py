@@ -36,7 +36,7 @@ class BackendTests(unittest.TestCase):
                 "load_game_documents",
                 return_value=[self.chunk],
             ),
-            patch.object(backend.ai, "ask_gemini", return_value="The compass points north."),
+            patch.object(backend.ai, "ask_groq", return_value="The compass points north."),
         ):
             result = backend.submit_message(
                 "adventure-1",
@@ -64,7 +64,7 @@ class BackendTests(unittest.TestCase):
                 "load_game_documents",
                 return_value=[self.chunk],
             ),
-            patch.object(backend.ai, "ask_gemini", side_effect=RuntimeError("AI unavailable")),
+            patch.object(backend.ai, "ask_groq", side_effect=RuntimeError("AI unavailable")),
         ):
             with self.assertRaisesRegex(RuntimeError, "AI unavailable"):
                 backend.submit_message("adventure-1", "I inspect the brass compass.")
@@ -75,14 +75,14 @@ class BackendTests(unittest.TestCase):
         with (
             patch.object(backend, "_get_database") as get_database,
             patch.object(backend.ai, "load_game_documents") as load_documents,
-            patch.object(backend.ai, "ask_gemini") as ask_gemini,
+            patch.object(backend.ai, "ask_groq") as ask_groq,
         ):
             with self.assertRaisesRegex(ValueError, "Message cannot be empty"):
                 backend.submit_message("adventure-1", "   ")
 
         get_database.assert_not_called()
         load_documents.assert_not_called()
-        ask_gemini.assert_not_called()
+        ask_groq.assert_not_called()
 
     def test_load_adventure_returns_saved_state_and_history(self) -> None:
         self.database.get_messages.return_value = [
@@ -167,7 +167,7 @@ class BackendTests(unittest.TestCase):
             ),
             patch.object(
                 backend.ai,
-                "ask_gemini",
+                "ask_groq",
                 side_effect=mock_ai_reply,
             ),
         ):
